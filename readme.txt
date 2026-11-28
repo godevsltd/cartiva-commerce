@@ -5,7 +5,7 @@ Requires at least: 6.9
 Tested up to: 7.1
 Requires PHP: 7.4
 Requires Plugins: woocommerce
-Stable tag: 1.9.0
+Stable tag: 2.2.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -219,9 +219,35 @@ The courier features connect to courier companies only after you add their API d
 * Pathao Courier (api-hermes.pathao.com, sandbox courier-api-sandbox.pathao.com): your Pathao login is sent to get an access token; the same order details are sent to book a parcel and the parcel number to read its status. Service terms and privacy policy: https://pathao.com
 * RedX (openapi.redx.com.bd, sandbox sandbox.redx.com.bd): the same order details and the chosen delivery area are sent to book a parcel; the parcel number to read its status; the list of delivery areas is downloaded. Service terms and privacy policy: https://redx.com.bd
 
-Customers' tracking links open the courier's own tracking page.
+Customers' tracking links open the courier's own tracking page. The Order on WhatsApp buttons open wa.me (WhatsApp) with a message the shopper sends themselves; nothing is sent by the plugin. WhatsApp terms and privacy policy: https://www.whatsapp.com/legal
+
+SMS features connect to the SMS company you choose in Settings > SMS, only after you add its details, and only to send a message you turned on (order messages, the new-order alert, phone codes, reminders) or a test. The phone number and the message text are sent.
+
+* BulkSMSBD (bulksmsbd.net). Service terms and privacy policy: https://bulksmsbd.net
+* Alpha SMS (api.sms.net.bd). Service terms and privacy policy: https://sms.net.bd
+* SSL Wireless ISMS Plus (smsplus.sslwireless.com). Service terms and privacy policy: https://sslwireless.com
+* Other gateway: the address you enter yourself.
 
 == Changelog ==
+
+= 2.2.0 =
+* New: Order on WhatsApp. A button under landing page order forms and on product pages, and an optional floating chat button. The message names the product and price; clicks on landing pages are counted.
+* New: Ready-made landing page designs (Fashion, Gadgets, Beauty, Food), filled in with the product's name, price, picture and description. Choose one in Start here.
+* New: Delivery numbers in Analytics: parcels sent to the courier, delivered, returned and the delivery rate, plus WhatsApp clicks, per landing page and funnel.
+* New: Download the report as a spreadsheet (CSV) that opens in Excel and Google Sheets, Bangla included.
+
+= 2.1.0 =
+* New: SMS with BulkSMSBD, Alpha SMS, SSL Wireless or any gateway with a send link (Settings > SMS), with a Send test button.
+* New: Order SMS to customers when an order is placed, sent to the courier (with the tracking link) and delivered, plus a new-order alert to your own phone. All texts can be written in Bangla.
+* New: Phone codes. Before a cash on delivery order is accepted, the shopper confirms the phone number with a 4-digit SMS code (landing pages, and optionally the classic main checkout). Confirmed numbers are remembered for 30 days; codes expire after 10 minutes and are limited per number.
+* New: SMS reminder for unfinished checkouts, with the link that brings the cart back.
+
+= 2.0.0 =
+* Fixed: the Cart & deals and Recovery settings tabs showed no settings (since 1.4/1.5), so the slide-out cart, free shipping bar, deals and recovery emails could not be changed from the dashboard. Both tabs work again.
+* Faster reports: landing page and funnel numbers are now added up from a small report table instead of loading every order, so Analytics, A/B tests and the landing page list stay quick with thousands of orders. Older orders are added in the background after updating.
+* New: Order bumps on the main checkout. Up to three "Yes, add this to my order" boxes with a discount, shown only when the cart has a chosen product or reaches a minimum total (Settings > Cart & deals).
+* Improved: Abandoned checkout recovery now also works with the WooCommerce Checkout block.
+* Developers: tests are in the repository (php tests/run-all.php) and run on GitHub with PHP lint, JavaScript checks and WordPress Plugin Check.
 
 = 1.9.0 =
 * New: Courier booking for Steadfast, Pathao and RedX. Send one order from its order screen or many from Bulk actions in WooCommerce > Orders. Cash to collect, weight, note and the RedX area (guessed from the address) are filled in for you.
@@ -291,6 +317,15 @@ Customers' tracking links open the courier's own tracking page.
 * First release: landing pages with an order form block, per-form checkout fields, main checkout field editor, payment methods per landing page, thank-you page, Buy now button, and landing page results.
 
 == Upgrade Notice ==
+
+= 2.2.0 =
+Adds WhatsApp ordering, ready-made landing page designs, delivery numbers in Analytics and a spreadsheet download.
+
+= 2.1.0 =
+Adds SMS: order messages, new-order alerts, phone codes against fake orders and unfinished checkout reminders.
+
+= 2.0.0 =
+Fixes the empty Cart & deals and Recovery settings tabs, makes reports fast for big stores, and adds order bumps on the main checkout.
 
 = 1.9.0 =
 Adds Steadfast, Pathao and RedX courier booking with parcel tracking and customer delivery history.

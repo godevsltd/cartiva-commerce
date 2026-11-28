@@ -130,6 +130,7 @@ class Cartiva_Commerce_Settings {
 				);
 			}
 			$output['deals'] = $deals;
+			$output['main_bumps'] = Cartiva_Commerce_Main_Bumps::sanitize( isset( $input['main_bumps'] ) ? $input['main_bumps'] : array() );
 		} elseif ( 'recovery' === $tab ) {
 			$output['recovery']       = ! empty( $input['recovery'] );
 			$output['recovery_main']  = ! empty( $input['recovery_main'] );
@@ -151,6 +152,26 @@ class Cartiva_Commerce_Settings {
 				);
 			}
 			$output['emails'] = $emails;
+		} elseif ( 'sms' === $tab ) {
+			$gateway                = isset( $input['sms_gateway'] ) ? sanitize_key( $input['sms_gateway'] ) : '';
+			$output['sms_gateway']  = isset( Cartiva_Commerce_SMS::gateways()[ $gateway ] ) ? $gateway : '';
+			foreach ( array( 'sms_key', 'sms_sender', 'sms_ssl_sid', 'sms_shop_phone' ) as $key ) {
+				$output[ $key ] = isset( $input[ $key ] ) ? trim( sanitize_text_field( $input[ $key ] ) ) : '';
+			}
+			$output['sms_custom_url'] = isset( $input['sms_custom_url'] ) ? esc_url_raw( trim( (string) $input['sms_custom_url'] ), array( 'https', 'http' ) ) : '';
+			// esc_url_raw() encodes the braces of {phone} and {message}; put them back.
+			$output['sms_custom_url'] = str_replace( array( '%7Bphone%7D', '%7Bmessage%7D' ), array( '{phone}', '{message}' ), $output['sms_custom_url'] );
+			foreach ( array( 'order', 'courier', 'delivered', 'admin', 'recovery' ) as $key ) {
+				$output[ 'sms_on_' . $key ] = ! empty( $input[ 'sms_on_' . $key ] );
+			}
+			foreach ( array_keys( Cartiva_Commerce_SMS::default_texts() ) as $key ) {
+				$output[ 'sms_tpl_' . $key ] = isset( $input[ 'sms_tpl_' . $key ] ) ? sanitize_textarea_field( $input[ 'sms_tpl_' . $key ] ) : '';
+			}
+			$output['sms_recovery_after'] = isset( $input['sms_recovery_after'] ) ? min( 10080, absint( $input['sms_recovery_after'] ) ) : 30;
+			$output['otp_landing']        = ! empty( $input['otp_landing'] );
+			$output['otp_main']           = ! empty( $input['otp_main'] );
+			$output['otp_all_methods']    = ! empty( $input['otp_all_methods'] );
+			$output['otp_remember']       = isset( $input['otp_remember'] ) ? min( 365, absint( $input['otp_remember'] ) ) : 30;
 		} elseif ( 'courier' === $tab ) {
 			$text = function ( $key ) use ( $input ) {
 				return isset( $input[ $key ] ) ? trim( sanitize_text_field( $input[ $key ] ) ) : '';
@@ -199,6 +220,12 @@ class Cartiva_Commerce_Settings {
 		} else {
 			$output['buy_now']       = ! empty( $input['buy_now'] );
 			$output['buy_now_label'] = isset( $input['buy_now_label'] ) ? sanitize_text_field( $input['buy_now_label'] ) : '';
+			$output['wa_number']     = isset( $input['wa_number'] ) ? sanitize_text_field( $input['wa_number'] ) : '';
+			$output['wa_landing']    = ! empty( $input['wa_landing'] );
+			$output['wa_product']    = ! empty( $input['wa_product'] );
+			$output['wa_float']      = ! empty( $input['wa_float'] );
+			$output['wa_label']      = isset( $input['wa_label'] ) ? sanitize_text_field( $input['wa_label'] ) : '';
+			$output['wa_text']       = isset( $input['wa_text'] ) ? sanitize_textarea_field( $input['wa_text'] ) : '';
 		}
 		return $output;
 	}
@@ -303,56 +330,13 @@ class Cartiva_Commerce_Settings {
 					self::render_protect_tab( $settings );
 				} elseif ( 'courier' === $tab ) {
 					self::render_courier_tab( $settings );
+				} elseif ( 'sms' === $tab ) {
+					self::render_sms_tab( $settings );
 				} elseif ( 'cart' === $tab ) {
-			$output['side_cart']      = ! empty( $input['side_cart'] );
-			$output['side_cart_open'] = ! empty( $input['side_cart_open'] );
-			$output['side_cart_btn']  = ! empty( $input['side_cart_btn'] );
-			$output['side_cart_link'] = ! empty( $input['side_cart_link'] );
-			$output['ship_bar']       = ! empty( $input['ship_bar'] );
-			$output['ship_min']       = isset( $input['ship_min'] ) ? max( 0, round( (float) $input['ship_min'], 2 ) ) : 0;
-			$output['cart_recs']      = ! empty( $input['cart_recs'] );
-			$deals                    = array();
-			foreach ( isset( $input['deals'] ) && is_array( $input['deals'] ) ? $input['deals'] : array() as $row ) {
-				$buy  = is_array( $row ) ? Cartiva_Commerce_Landing::resolve_item( isset( $row['item'] ) ? $row['item'] : 0 ) : null;
-				$gift = is_array( $row ) ? Cartiva_Commerce_Landing::resolve_item( isset( $row['gift'] ) ? $row['gift'] : 0 ) : null;
-				if ( ! $buy || ! $gift || count( $deals ) >= 20 ) {
-					continue;
-				}
-				$deals[] = array(
-					'active'            => ! empty( $row['active'] ),
-					'product_id'        => $buy['product_id'],
-					'variation_id'      => $buy['variation_id'],
-					'buy_qty'           => isset( $row['buy_qty'] ) ? max( 1, min( 99, absint( $row['buy_qty'] ) ) ) : 1,
-					'gift_product_id'   => $gift['product_id'],
-					'gift_variation_id' => $gift['variation_id'],
-					'gift_qty'          => isset( $row['gift_qty'] ) ? max( 1, min( 99, absint( $row['gift_qty'] ) ) ) : 1,
-					'discount'          => isset( $row['discount'] ) ? (float) max( 1, min( 100, round( (float) $row['discount'], 1 ) ) ) : 100.0,
-					'repeat'            => ! empty( $row['repeat'] ),
-				);
-			}
-			$output['deals'] = $deals;
-		} elseif ( 'recovery' === $tab ) {
-			$output['recovery']       = ! empty( $input['recovery'] );
-			$output['recovery_main']  = ! empty( $input['recovery_main'] );
-			$output['recovery_after'] = isset( $input['recovery_after'] ) ? max( 10, min( 1440, absint( $input['recovery_after'] ) ) ) : 30;
-			$output['recovery_keep']  = isset( $input['recovery_keep'] ) ? max( 1, min( 365, absint( $input['recovery_keep'] ) ) ) : 30;
-			$output['recovery_note']  = isset( $input['recovery_note'] ) ? sanitize_text_field( $input['recovery_note'] ) : '';
-			$output['coupon_percent'] = isset( $input['coupon_percent'] ) ? max( 1, min( 90, absint( $input['coupon_percent'] ) ) ) : 10;
-			$output['coupon_days']    = isset( $input['coupon_days'] ) ? max( 1, min( 60, absint( $input['coupon_days'] ) ) ) : 3;
-			$output['whatsapp_text']  = isset( $input['whatsapp_text'] ) ? sanitize_textarea_field( $input['whatsapp_text'] ) : '';
-			$emails                   = array();
-			foreach ( Cartiva_Commerce_Recovery::default_emails() as $i => $default ) {
-				$row          = isset( $input['emails'][ $i ] ) && is_array( $input['emails'][ $i ] ) ? $input['emails'][ $i ] : array();
-				$emails[ $i ] = array(
-					'enabled' => ! empty( $row['enabled'] ),
-					'hours'   => isset( $row['hours'] ) ? max( 0.5, min( 720, round( (float) $row['hours'], 1 ) ) ) : $default['hours'],
-					'subject' => isset( $row['subject'] ) && '' !== trim( $row['subject'] ) ? sanitize_text_field( $row['subject'] ) : $default['subject'],
-					'body'    => isset( $row['body'] ) && '' !== trim( $row['body'] ) ? sanitize_textarea_field( $row['body'] ) : $default['body'],
-					'coupon'  => ! empty( $row['coupon'] ),
-				);
-			}
-			$output['emails'] = $emails;
-		} elseif ( 'tracking' === $tab ) {
+					self::render_cart_tab( $settings );
+				} elseif ( 'recovery' === $tab ) {
+					self::render_recovery_tab( $settings );
+				} elseif ( 'tracking' === $tab ) {
 					self::render_tracking_tab( $settings );
 				} else {
 					self::render_general_tab( $settings );
@@ -374,6 +358,7 @@ class Cartiva_Commerce_Settings {
 			'general'  => array( __( 'General', 'cartiva-commerce' ), __( 'Buy now button', 'cartiva-commerce' ), 'dashicons-admin-generic' ),
 			'fields'   => array( __( 'Checkout form', 'cartiva-commerce' ), __( 'Fields of the main checkout', 'cartiva-commerce' ), 'dashicons-feedback' ),
 			'protect'  => array( __( 'Fake order protection', 'cartiva-commerce' ), __( 'Repeat orders, blocked numbers', 'cartiva-commerce' ), 'dashicons-shield' ),
+			'sms'      => array( __( 'SMS', 'cartiva-commerce' ), __( 'Order messages, phone codes', 'cartiva-commerce' ), 'dashicons-smartphone' ),
 			'courier'  => array( __( 'Courier', 'cartiva-commerce' ), __( 'Steadfast, Pathao, RedX', 'cartiva-commerce' ), 'dashicons-car' ),
 			'cart'     => array( __( 'Cart & deals', 'cartiva-commerce' ), __( 'Slide-out cart, free shipping, gifts', 'cartiva-commerce' ), 'dashicons-cart' ),
 			'recovery' => array( __( 'Recovery', 'cartiva-commerce' ), __( 'Win back unfinished orders', 'cartiva-commerce' ), 'dashicons-backup' ),
@@ -403,6 +388,100 @@ class Cartiva_Commerce_Settings {
 				<a href="<?php echo esc_url( Cartiva_Commerce_Orders::list_url( 'cartiva' ) ); ?>"><?php esc_html_e( 'Orders', 'cartiva-commerce' ); ?></a>
 				<a href="<?php echo esc_url( self::url() ); ?>"><?php esc_html_e( 'Settings', 'cartiva-commerce' ); ?></a>
 			</nav>
+		</div>
+		<?php
+	}
+
+	/**
+	 * SMS tab.
+	 *
+	 * @param array $settings Settings.
+	 */
+	private static function render_sms_tab( $settings ) {
+		$ready  = Cartiva_Commerce_SMS::ready();
+		$labels = Cartiva_Commerce_SMS::labels();
+		$texts  = Cartiva_Commerce_SMS::default_texts();
+		$name   = function ( $key ) {
+			return 'cartiva_commerce_settings[' . $key . ']';
+		};
+		?>
+		<div class="cartiva-card">
+			<h2><?php esc_html_e( 'SMS gateway', 'cartiva-commerce' ); ?> <?php self::courier_badge( $ready ); ?></h2>
+			<p class="description"><?php esc_html_e( 'Choose the company you buy SMS from and paste the details from its panel. Messages are sent only when you turn them on below.', 'cartiva-commerce' ); ?></p>
+			<table class="form-table" role="presentation">
+				<tr>
+					<th scope="row"><label for="cartiva-sms-gateway"><?php esc_html_e( 'Gateway', 'cartiva-commerce' ); ?></label></th>
+					<td>
+						<select id="cartiva-sms-gateway" name="<?php echo esc_attr( $name( 'sms_gateway' ) ); ?>">
+							<option value=""><?php esc_html_e( 'None', 'cartiva-commerce' ); ?></option>
+							<?php foreach ( Cartiva_Commerce_SMS::gateways() as $key => $label ) : ?>
+								<option value="<?php echo esc_attr( $key ); ?>" <?php selected( $settings['sms_gateway'], $key ); ?>><?php echo esc_html( $label ); ?></option>
+							<?php endforeach; ?>
+						</select>
+					</td>
+				</tr>
+				<?php
+				self::courier_field( $settings, 'sms_key', __( 'API key / token', 'cartiva-commerce' ), 'password', __( 'BulkSMSBD and Alpha SMS: API key. SSL Wireless: API token.', 'cartiva-commerce' ) );
+				self::courier_field( $settings, 'sms_sender', __( 'Sender ID', 'cartiva-commerce' ), 'text', __( 'Your approved sender ID or masking name. Needed for BulkSMSBD; optional for Alpha SMS.', 'cartiva-commerce' ) );
+				self::courier_field( $settings, 'sms_ssl_sid', __( 'SSL Wireless SID', 'cartiva-commerce' ) );
+				self::courier_field( $settings, 'sms_custom_url', __( 'Send link (other gateway)', 'cartiva-commerce' ), 'url', __( 'For any other gateway: its send address with {phone} and {message} where the number and text go, for example https://example.com/send?key=ABC&to={phone}&text={message}', 'cartiva-commerce' ) );
+				?>
+				<tr>
+					<th scope="row"><label for="cartiva-sms-test"><?php esc_html_e( 'Send a test SMS', 'cartiva-commerce' ); ?></label></th>
+					<td>
+						<input id="cartiva-sms-test" type="tel" class="regular-text" placeholder="01XXXXXXXXX" />
+						<button type="button" class="button" data-cartiva-sms-test="1"><?php esc_html_e( 'Send test', 'cartiva-commerce' ); ?></button>
+						<span class="cartiva-courier-test-result" role="status"><?php esc_html_e( 'Save your changes first; the test uses the saved details.', 'cartiva-commerce' ); ?></span>
+					</td>
+				</tr>
+			</table>
+		</div>
+
+		<div class="cartiva-card">
+			<h2><?php esc_html_e( 'Confirm phone numbers with a code', 'cartiva-commerce' ); ?></h2>
+			<p class="description"><?php esc_html_e( 'Before a cash on delivery order is accepted, the shopper gets a 4-digit code by SMS and types it on the form. This stops most fake orders and wrong numbers. Each code costs one SMS.', 'cartiva-commerce' ); ?></p>
+			<table class="form-table" role="presentation">
+				<tr>
+					<th scope="row"><?php esc_html_e( 'Ask for a code', 'cartiva-commerce' ); ?></th>
+					<td>
+						<label class="cartiva-switch"><input type="checkbox" name="<?php echo esc_attr( $name( 'otp_landing' ) ); ?>" value="1" <?php checked( ! empty( $settings['otp_landing'] ) ); ?> /> <span><?php esc_html_e( 'On landing page and funnel forms', 'cartiva-commerce' ); ?></span></label>
+						<label class="cartiva-switch"><input type="checkbox" name="<?php echo esc_attr( $name( 'otp_main' ) ); ?>" value="1" <?php checked( ! empty( $settings['otp_main'] ) ); ?> /> <span><?php esc_html_e( 'On the main checkout (classic checkout)', 'cartiva-commerce' ); ?></span></label>
+						<label class="cartiva-switch"><input type="checkbox" name="<?php echo esc_attr( $name( 'otp_all_methods' ) ); ?>" value="1" <?php checked( ! empty( $settings['otp_all_methods'] ) ); ?> /> <span><?php esc_html_e( 'For every payment method, not only cash on delivery', 'cartiva-commerce' ); ?></span></label>
+					</td>
+				</tr>
+				<tr>
+					<th scope="row"><label for="cartiva-otp-remember"><?php esc_html_e( 'Remember confirmed numbers', 'cartiva-commerce' ); ?></label></th>
+					<td>
+						<input id="cartiva-otp-remember" type="number" min="0" max="365" class="small-text" name="<?php echo esc_attr( $name( 'otp_remember' ) ); ?>" value="<?php echo esc_attr( (string) (int) $settings['otp_remember'] ); ?>" /> <?php esc_html_e( 'days', 'cartiva-commerce' ); ?>
+						<p class="description"><?php esc_html_e( 'Returning customers are not asked again during this time. 0 asks every time.', 'cartiva-commerce' ); ?></p>
+					</td>
+				</tr>
+			</table>
+		</div>
+
+		<div class="cartiva-card">
+			<h2><?php esc_html_e( 'Messages', 'cartiva-commerce' ); ?></h2>
+			<p class="description"><?php esc_html_e( 'You can write in Bangla or English. Words in curly brackets are filled in: {name} {order} {total} {phone} {site} {courier} {tracking}; the code message uses {code} and the reminder uses {link}. Leave a text empty to use the default.', 'cartiva-commerce' ); ?></p>
+			<table class="form-table" role="presentation">
+				<?php foreach ( $texts as $key => $default ) : ?>
+					<tr>
+						<th scope="row"><label for="<?php echo esc_attr( 'cartiva-sms-' . $key ); ?>"><?php echo esc_html( $labels[ $key ] ); ?></label></th>
+						<td>
+							<?php if ( 'otp' !== $key ) : ?>
+								<label class="cartiva-switch"><input type="checkbox" name="<?php echo esc_attr( $name( 'sms_on_' . $key ) ); ?>" value="1" <?php checked( ! empty( $settings[ 'sms_on_' . $key ] ) ); ?> /> <span><?php esc_html_e( 'Send this SMS', 'cartiva-commerce' ); ?></span></label>
+							<?php endif; ?>
+							<textarea id="<?php echo esc_attr( 'cartiva-sms-' . $key ); ?>" class="large-text" rows="2" name="<?php echo esc_attr( $name( 'sms_tpl_' . $key ) ); ?>" placeholder="<?php echo esc_attr( $default ); ?>"><?php echo esc_textarea( (string) $settings[ 'sms_tpl_' . $key ] ); ?></textarea>
+							<?php if ( 'admin' === $key ) : ?>
+								<p><label for="cartiva-sms-shop-phone"><?php esc_html_e( 'Your phone number', 'cartiva-commerce' ); ?></label> <input id="cartiva-sms-shop-phone" type="tel" class="regular-text" name="<?php echo esc_attr( $name( 'sms_shop_phone' ) ); ?>" value="<?php echo esc_attr( (string) $settings['sms_shop_phone'] ); ?>" placeholder="01XXXXXXXXX" /></p>
+							<?php elseif ( 'recovery' === $key ) : ?>
+								<p><?php esc_html_e( 'Send it', 'cartiva-commerce' ); ?> <input type="number" min="0" max="10080" class="small-text" name="<?php echo esc_attr( $name( 'sms_recovery_after' ) ); ?>" value="<?php echo esc_attr( (string) (int) $settings['sms_recovery_after'] ); ?>" aria-label="<?php esc_attr_e( 'Minutes', 'cartiva-commerce' ); ?>" /> <?php esc_html_e( 'minutes after the checkout counts as unfinished (needs Recovery turned on).', 'cartiva-commerce' ); ?></p>
+							<?php elseif ( 'courier' === $key ) : ?>
+								<p class="description"><?php esc_html_e( 'Sent when you send the order to Steadfast, Pathao or RedX.', 'cartiva-commerce' ); ?></p>
+							<?php endif; ?>
+						</td>
+					</tr>
+				<?php endforeach; ?>
+			</table>
 		</div>
 		<?php
 	}
@@ -630,6 +709,35 @@ class Cartiva_Commerce_Settings {
 				</td>
 			</tr>
 		</table>
+
+		<h2><?php esc_html_e( 'Order on WhatsApp', 'cartiva-commerce' ); ?></h2>
+		<p class="description"><?php esc_html_e( 'Many shoppers prefer to order by message. The button opens WhatsApp with a ready message that names the product and price.', 'cartiva-commerce' ); ?></p>
+		<table class="form-table" role="presentation">
+			<tr>
+				<th scope="row"><label for="cartiva-wa-number"><?php esc_html_e( 'Your WhatsApp number', 'cartiva-commerce' ); ?></label></th>
+				<td><input type="tel" class="regular-text" id="cartiva-wa-number" name="cartiva_commerce_settings[wa_number]" value="<?php echo esc_attr( (string) $settings['wa_number'] ); ?>" placeholder="01XXXXXXXXX" /></td>
+			</tr>
+			<tr>
+				<th scope="row"><?php esc_html_e( 'Show the button', 'cartiva-commerce' ); ?></th>
+				<td>
+					<label class="cartiva-switch"><input type="checkbox" name="cartiva_commerce_settings[wa_landing]" value="1" <?php checked( ! empty( $settings['wa_landing'] ) ); ?> /> <span><?php esc_html_e( 'Under the order form of landing pages', 'cartiva-commerce' ); ?></span></label>
+					<label class="cartiva-switch"><input type="checkbox" name="cartiva_commerce_settings[wa_product]" value="1" <?php checked( ! empty( $settings['wa_product'] ) ); ?> /> <span><?php esc_html_e( 'On product pages, under Add to cart', 'cartiva-commerce' ); ?></span></label>
+					<label class="cartiva-switch"><input type="checkbox" name="cartiva_commerce_settings[wa_float]" value="1" <?php checked( ! empty( $settings['wa_float'] ) ); ?> /> <span><?php esc_html_e( 'A round chat button in the corner of every page', 'cartiva-commerce' ); ?></span></label>
+				</td>
+			</tr>
+			<tr>
+				<th scope="row"><label for="cartiva-wa-label"><?php esc_html_e( 'Button text', 'cartiva-commerce' ); ?></label></th>
+				<td><input type="text" class="regular-text" id="cartiva-wa-label" name="cartiva_commerce_settings[wa_label]" value="<?php echo esc_attr( (string) $settings['wa_label'] ); ?>" placeholder="<?php esc_attr_e( 'Order on WhatsApp', 'cartiva-commerce' ); ?>" /></td>
+			</tr>
+			<tr>
+				<th scope="row"><label for="cartiva-wa-text"><?php esc_html_e( 'Message', 'cartiva-commerce' ); ?></label></th>
+				<td>
+					<textarea id="cartiva-wa-text" class="large-text" rows="2" name="cartiva_commerce_settings[wa_text]" placeholder="<?php esc_attr_e( 'Hello, I want to order {product} ({price}). {url}', 'cartiva-commerce' ); ?>"><?php echo esc_textarea( (string) $settings['wa_text'] ); ?></textarea>
+					<p class="description"><?php esc_html_e( '{product}, {price} and {url} are filled in. Clicks on landing pages are counted in Analytics.', 'cartiva-commerce' ); ?></p>
+				</td>
+			</tr>
+		</table>
+
 		<div class="cartiva-card cartiva-card--hint">
 			<h2><?php esc_html_e( 'Funnels and landing pages', 'cartiva-commerce' ); ?></h2>
 			<p><?php esc_html_e( 'A landing page sells one product with the order form on the same page. A funnel leads shoppers through steps: a sales page, a checkout, an optional upsell and a thank-you page.', 'cartiva-commerce' ); ?></p>
@@ -756,6 +864,69 @@ class Cartiva_Commerce_Settings {
 			<p><button type="button" class="button cartiva-add-row"><?php esc_html_e( 'Add deal', 'cartiva-commerce' ); ?></button></p>
 		</div>
 
+		<h2><?php esc_html_e( 'Order bumps on the main checkout', 'cartiva-commerce' ); ?></h2>
+		<p class="description"><?php esc_html_e( 'Up to three "Yes, add this to my order" boxes above the payment methods of your normal checkout page. Landing pages have their own bumps in the Extras tab.', 'cartiva-commerce' ); ?></p>
+		<?php if ( self::main_checkout_is_block() ) : ?>
+			<p class="cartiva-callout"><?php esc_html_e( 'Your checkout page uses the Checkout block, which does not show these boxes. Switch to the classic checkout in the Checkout form tab to use them.', 'cartiva-commerce' ); ?></p>
+		<?php endif; ?>
+		<?php
+		$bumps = Cartiva_Commerce_Main_Bumps::rows();
+		for ( $i = 0; $i < Cartiva_Commerce_Main_Bumps::MAX; $i++ ) :
+			$bump = wp_parse_args(
+				isset( $bumps[ $i ] ) ? $bumps[ $i ] : array(),
+				array(
+					'active'       => false,
+					'product_id'   => 0,
+					'variation_id' => 0,
+					'discount'     => 10,
+					'title'        => '',
+					'text'         => '',
+					'min_total'    => 0,
+					'when_id'      => 0,
+				)
+			);
+			$base = 'cartiva_commerce_settings[main_bumps][' . $i . ']';
+			/* translators: %d: bump number. */
+			$label = sprintf( __( 'Bump %d', 'cartiva-commerce' ), $i + 1 );
+			?>
+			<fieldset class="cartiva-main-bump-admin">
+				<legend><?php echo esc_html( $label ); ?></legend>
+				<table class="form-table" role="presentation">
+					<tr>
+						<th scope="row"><?php esc_html_e( 'Show it', 'cartiva-commerce' ); ?></th>
+						<td><label class="cartiva-switch"><input type="checkbox" name="<?php echo esc_attr( $base . '[active]' ); ?>" value="1" <?php checked( ! empty( $bump['active'] ) ); ?> /> <span><?php esc_html_e( 'On', 'cartiva-commerce' ); ?></span></label></td>
+					</tr>
+					<tr>
+						<th scope="row"><?php esc_html_e( 'Product to offer', 'cartiva-commerce' ); ?></th>
+						<td><?php Cartiva_Commerce_Landing::product_select( $base . '[item]', $bump, __( 'Product to offer', 'cartiva-commerce' ) ); ?></td>
+					</tr>
+					<tr>
+						<th scope="row"><label for="<?php echo esc_attr( 'cartiva-mb-discount-' . $i ); ?>"><?php esc_html_e( 'Discount', 'cartiva-commerce' ); ?></label></th>
+						<td><input id="<?php echo esc_attr( 'cartiva-mb-discount-' . $i ); ?>" type="number" min="0" max="90" step="0.5" class="small-text" name="<?php echo esc_attr( $base . '[discount]' ); ?>" value="<?php echo esc_attr( (string) $bump['discount'] ); ?>" /> %</td>
+					</tr>
+					<tr>
+						<th scope="row"><label for="<?php echo esc_attr( 'cartiva-mb-title-' . $i ); ?>"><?php esc_html_e( 'Headline', 'cartiva-commerce' ); ?></label></th>
+						<td><input id="<?php echo esc_attr( 'cartiva-mb-title-' . $i ); ?>" type="text" class="regular-text" name="<?php echo esc_attr( $base . '[title]' ); ?>" value="<?php echo esc_attr( $bump['title'] ); ?>" placeholder="<?php esc_attr_e( 'Yes, add this to my order', 'cartiva-commerce' ); ?>" /></td>
+					</tr>
+					<tr>
+						<th scope="row"><label for="<?php echo esc_attr( 'cartiva-mb-text-' . $i ); ?>"><?php esc_html_e( 'Short text', 'cartiva-commerce' ); ?></label></th>
+						<td><textarea id="<?php echo esc_attr( 'cartiva-mb-text-' . $i ); ?>" class="large-text" rows="2" name="<?php echo esc_attr( $base . '[text]' ); ?>"><?php echo esc_textarea( $bump['text'] ); ?></textarea></td>
+					</tr>
+					<tr>
+						<th scope="row"><?php esc_html_e( 'Only when the cart has', 'cartiva-commerce' ); ?></th>
+						<td>
+							<?php Cartiva_Commerce_Landing::product_select( $base . '[when]', array( 'product_id' => $bump['when_id'] ), __( 'Only when the cart has', 'cartiva-commerce' ) ); ?>
+							<p class="description"><?php esc_html_e( 'Leave empty to show it with any cart.', 'cartiva-commerce' ); ?></p>
+						</td>
+					</tr>
+					<tr>
+						<th scope="row"><label for="<?php echo esc_attr( 'cartiva-mb-min-' . $i ); ?>"><?php esc_html_e( 'Minimum cart total', 'cartiva-commerce' ); ?></label></th>
+						<td><input id="<?php echo esc_attr( 'cartiva-mb-min-' . $i ); ?>" type="number" min="0" step="any" class="small-text" name="<?php echo esc_attr( $base . '[min_total]' ); ?>" value="<?php echo esc_attr( $bump['min_total'] ? (string) $bump['min_total'] : '' ); ?>" /> <?php echo esc_html( get_woocommerce_currency_symbol() ); ?></td>
+					</tr>
+				</table>
+			</fieldset>
+		<?php endfor; ?>
+
 		<h2><?php esc_html_e( 'Coupons that apply themselves', 'cartiva-commerce' ); ?></h2>
 		<p><?php esc_html_e( 'Open a coupon under Marketing > Coupons and tick "Apply automatically". It is then added to the cart as soon as the cart meets the coupon\'s usage restrictions, for example "10% off orders over 2000" with a minimum spend. Shoppers who remove it do not get it again in that visit.', 'cartiva-commerce' ); ?></p>
 		<p><a class="button" href="<?php echo esc_url( admin_url( 'edit.php?post_type=shop_coupon' ) ); ?>"><?php esc_html_e( 'Go to coupons', 'cartiva-commerce' ); ?></a></p>
@@ -776,7 +947,7 @@ class Cartiva_Commerce_Settings {
 				<th scope="row"><?php esc_html_e( 'Save abandoned checkouts', 'cartiva-commerce' ); ?></th>
 				<td>
 					<label><input type="checkbox" name="cartiva_commerce_settings[recovery]" value="1" <?php checked( ! empty( $settings['recovery'] ) ); ?> /> <?php esc_html_e( 'On landing page order forms', 'cartiva-commerce' ); ?></label><br>
-					<label><input type="checkbox" name="cartiva_commerce_settings[recovery_main]" value="1" <?php checked( ! empty( $settings['recovery_main'] ) ); ?> /> <?php esc_html_e( 'Also on the main checkout (classic checkout only)', 'cartiva-commerce' ); ?></label>
+					<label><input type="checkbox" name="cartiva_commerce_settings[recovery_main]" value="1" <?php checked( ! empty( $settings['recovery_main'] ) ); ?> /> <?php esc_html_e( 'Also on the main checkout', 'cartiva-commerce' ); ?></label>
 				</td>
 			</tr>
 			<tr>

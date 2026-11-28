@@ -71,6 +71,35 @@ function cartiva_commerce_settings() {
 		'protect_max'    => 0,
 		'protect_block'  => '',
 		'protect_message' => '',
+		'main_bumps'      => array(),
+		'wa_number'       => '',
+		'wa_landing'      => false,
+		'wa_product'      => false,
+		'wa_float'        => false,
+		'wa_label'        => '',
+		'wa_text'         => '',
+		'sms_gateway'     => '',
+		'sms_key'         => '',
+		'sms_sender'      => '',
+		'sms_ssl_sid'     => '',
+		'sms_custom_url'  => '',
+		'sms_shop_phone'  => '',
+		'sms_on_order'    => true,
+		'sms_on_courier'  => true,
+		'sms_on_delivered' => false,
+		'sms_on_admin'    => false,
+		'sms_on_recovery' => false,
+		'sms_recovery_after' => 30,
+		'sms_tpl_order'   => '',
+		'sms_tpl_courier' => '',
+		'sms_tpl_delivered' => '',
+		'sms_tpl_admin'   => '',
+		'sms_tpl_otp'     => '',
+		'sms_tpl_recovery' => '',
+		'otp_landing'     => false,
+		'otp_main'        => false,
+		'otp_all_methods' => false,
+		'otp_remember'    => 30,
 		'courier_default' => '',
 		'courier_weight'  => 0.5,
 		'courier_note'    => '',
@@ -412,12 +441,13 @@ function cartiva_commerce_is_bot() {
  * Count a visit to a landing page: the total and a per-day log (kept for
  * 400 days) for the analytics date ranges.
  *
- * @param int $landing_id Landing page ID.
+ * @param int    $landing_id Landing page ID.
+ * @param string $key        Counter (visits by default; _cartiva_wa counts WhatsApp clicks).
  */
-function cartiva_commerce_count_visit( $landing_id ) {
+function cartiva_commerce_count_visit( $landing_id, $key = '_cartiva_visits' ) {
 	$landing_id = (int) $landing_id;
-	update_post_meta( $landing_id, '_cartiva_visits', (int) get_post_meta( $landing_id, '_cartiva_visits', true ) + 1 );
-	$log   = get_post_meta( $landing_id, '_cartiva_visits_log', true );
+	update_post_meta( $landing_id, $key, (int) get_post_meta( $landing_id, $key, true ) + 1 );
+	$log   = get_post_meta( $landing_id, $key . '_log', true );
 	$log   = is_array( $log ) ? $log : array();
 	$today = gmdate( 'Y-m-d', time() + (int) round( (float) get_option( 'gmt_offset', 0 ) * HOUR_IN_SECONDS ) );
 	$log[ $today ] = isset( $log[ $today ] ) ? (int) $log[ $today ] + 1 : 1;
@@ -425,7 +455,7 @@ function cartiva_commerce_count_visit( $landing_id ) {
 		ksort( $log );
 		$log = array_slice( $log, -400, null, true );
 	}
-	update_post_meta( $landing_id, '_cartiva_visits_log', $log );
+	update_post_meta( $landing_id, $key . '_log', $log );
 }
 
 /**
@@ -435,13 +465,14 @@ function cartiva_commerce_count_visit( $landing_id ) {
  * @param int    $landing_id Landing page ID.
  * @param string $from       First day or ''.
  * @param string $to         Last day or ''.
+ * @param string $key        Counter.
  * @return int
  */
-function cartiva_commerce_visits_between( $landing_id, $from = '', $to = '' ) {
+function cartiva_commerce_visits_between( $landing_id, $from = '', $to = '', $key = '_cartiva_visits' ) {
 	if ( '' === $from ) {
-		return (int) get_post_meta( (int) $landing_id, '_cartiva_visits', true );
+		return (int) get_post_meta( (int) $landing_id, $key, true );
 	}
-	$log   = get_post_meta( (int) $landing_id, '_cartiva_visits_log', true );
+	$log   = get_post_meta( (int) $landing_id, $key . '_log', true );
 	$total = 0;
 	foreach ( is_array( $log ) ? $log : array() as $day => $count ) {
 		if ( $day >= $from && ( '' === $to || $day <= $to ) ) {

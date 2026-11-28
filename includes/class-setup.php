@@ -109,7 +109,7 @@ class Cartiva_Commerce_Setup {
 			: array( 'info', __( 'Works with any theme. The free Cartiva theme adds ready-made landing page designs.', 'cartiva-commerce' ), admin_url( 'theme-install.php?search=cartiva' ), __( 'See the theme', 'cartiva-commerce' ) );
 
 		$checks[] = Cartiva_Commerce_Settings::main_checkout_is_block()
-			? array( 'info', __( 'Your main checkout uses the Checkout block. Landing pages work fully; the extra checkout fields and recovery on the main checkout need the classic checkout.', 'cartiva-commerce' ), Cartiva_Commerce_Settings::url( 'fields' ), __( 'Learn more', 'cartiva-commerce' ) )
+			? array( 'info', __( 'Your main checkout uses the Checkout block. Landing pages work fully; the extra checkout fields and order bumps on the main checkout need the classic checkout.', 'cartiva-commerce' ), Cartiva_Commerce_Settings::url( 'fields' ), __( 'Learn more', 'cartiva-commerce' ) )
 			: array( 'ok', __( 'Your main checkout works with every feature.', 'cartiva-commerce' ), '', '' );
 
 		if ( defined( 'DISABLE_WP_CRON' ) && DISABLE_WP_CRON ) {
@@ -127,6 +127,7 @@ class Cartiva_Commerce_Setup {
 		$s = cartiva_commerce_settings();
 		return array(
 			array( __( 'Courier booking', 'cartiva-commerce' ), __( 'Send orders to Steadfast, Pathao or RedX in one click and follow every parcel.', 'cartiva-commerce' ), (bool) Cartiva_Commerce_Courier::ready(), Cartiva_Commerce_Settings::url( 'courier' ), 'dashicons-car' ),
+			array( __( 'SMS and phone codes', 'cartiva-commerce' ), __( 'Order SMS to customers, a new-order alert for you, and a code by SMS to confirm phone numbers.', 'cartiva-commerce' ), Cartiva_Commerce_SMS::ready(), Cartiva_Commerce_Settings::url( 'sms' ), 'dashicons-smartphone' ),
 			array( __( 'Fake order protection', 'cartiva-commerce' ), __( 'Spot repeat orders from the same phone and block numbers that refused parcels.', 'cartiva-commerce' ), ! empty( $s['protect'] ), Cartiva_Commerce_Settings::url( 'protect' ), 'dashicons-shield' ),
 			array( __( 'Abandoned order recovery', 'cartiva-commerce' ), __( 'See who left the form without ordering, call them or send a reminder with a coupon.', 'cartiva-commerce' ), ! empty( $s['recovery'] ), Cartiva_Commerce_Settings::url( 'recovery' ), 'dashicons-backup' ),
 			array( __( 'Facebook, Google and TikTok tracking', 'cartiva-commerce' ), __( 'Measure your ads: page views, checkouts and purchases.', 'cartiva-commerce' ), '' !== $s['fb_pixel'] || '' !== $s['ga4_id'] || '' !== $s['tiktok_pixel'], Cartiva_Commerce_Settings::url( 'tracking' ), 'dashicons-chart-line' ),
@@ -208,6 +209,21 @@ class Cartiva_Commerce_Setup {
 									<small><?php esc_html_e( 'Sales page, then checkout, then a one-click extra offer, then thank you.', 'cartiva-commerce' ); ?></small>
 								</label>
 							</div>
+						</fieldset>
+
+						<fieldset class="cartiva-field cartiva-quick-design">
+							<legend class="cartiva-field__label"><?php esc_html_e( 'Design', 'cartiva-commerce' ); ?></legend>
+							<div class="cartiva-design-cards">
+								<?php foreach ( Cartiva_Commerce_Templates::all() as $key => $design ) : ?>
+									<label class="cartiva-design-card cartiva-design-card--<?php echo esc_attr( $key ); ?>">
+										<input type="radio" name="design" value="<?php echo esc_attr( $key ); ?>" <?php checked( 'simple', $key ); ?> />
+										<span class="cartiva-design-card__swatch" aria-hidden="true"></span>
+										<strong><?php echo esc_html( $design[0] ); ?></strong>
+										<small><?php echo esc_html( $design[1] ); ?></small>
+									</label>
+								<?php endforeach; ?>
+							</div>
+							<span class="description"><?php esc_html_e( 'Filled in with the product name, price, picture and short description. Change any text afterwards.', 'cartiva-commerce' ); ?></span>
 						</fieldset>
 
 						<p class="cartiva-field cartiva-quick-upsell">
@@ -405,6 +421,8 @@ class Cartiva_Commerce_Setup {
 			'cod_only'  => ! empty( $_POST['cod_only'] ),
 		);
 		$status     = ! empty( $_POST['publish'] ) ? 'publish' : 'draft';
+		$design     = isset( $_POST['design'] ) ? sanitize_key( wp_unslash( $_POST['design'] ) ) : 'simple';
+		$design     = isset( Cartiva_Commerce_Templates::all()[ $design ] ) ? $design : 'simple';
 		$product    = $product_id ? wc_get_product( $product_id ) : null;
 		if ( ! $product ) {
 			set_transient( 'cartiva_setup_error_' . get_current_user_id(), __( 'Please choose the product to sell.', 'cartiva-commerce' ), MINUTE_IN_SECONDS * 5 );
@@ -413,7 +431,7 @@ class Cartiva_Commerce_Setup {
 		}
 		$name = wp_strip_all_tags( $product->get_name() );
 		if ( 'landing' === $kind ) {
-			$id = self::insert_page( $name, Cartiva_Commerce_Landing::default_content(), $status, self::landing_settings( $product_id, $choices ), $product );
+			$id = self::insert_page( $name, Cartiva_Commerce_Templates::content( $design, $product ), $status, self::landing_settings( $product_id, $choices ), $product );
 			Cartiva_Commerce_Landing::keep_notices();
 			wp_safe_redirect( admin_url( 'post.php?post=' . (int) $id . '&action=edit' ) );
 			exit;
